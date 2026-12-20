@@ -392,6 +392,7 @@ internal class CStageSongSelect : CStage {
 	}
 	public override int Draw() {
 		if (!base.IsDeActivated) {
+			this.PollSongFetch();
 			this.ct背景スクロール用タイマー.TickLoop();
 			this.ctOldBGScroll.TickLoop();
 			#region [ 初めての進行描画 ]
@@ -1337,6 +1338,7 @@ internal class CStageSongSelect : CStage {
 
 	private STNumber[] stSongNumber = new STNumber[10];
 	private STNumber[] stBoardNumber = new STNumber[10];
+	private Task<bool>? songFetchTask;
 
 	public struct STNumber {
 		public char ch;
@@ -1622,6 +1624,9 @@ internal class CStageSongSelect : CStage {
 		this.t曲を選択する(OpenTaiko.SongMount.nCurrentSongDifficulty, 0);
 	}
 	public void t曲を選択する(int nCurrentLevel, int player) {
+		if (this.songFetchTask != null)
+			return;
+
 		OpenTaiko.SongMount.rChoosenSong = OpenTaiko.SongMount.rCurrentlySelectedSong;
 		OpenTaiko.SongMount.rChosenScore = OpenTaiko.SongMount.rCurrentScore;
 
@@ -1629,15 +1634,40 @@ internal class CStageSongSelect : CStage {
 		OpenTaiko.SongMount.strChosenSongGenre = OpenTaiko.SongMount.rChoosenSong.songGenre;
 
 		if ((OpenTaiko.SongMount.rChoosenSong != null) && (OpenTaiko.SongMount.rChosenScore != null)) {
-			if (OpenTaiko.stageCutScene.LoadCutScenes(this)) {
-				this.FadeToCutSceneIntro();
-			} else {
-				this.FadeOutToNowLoading();
+			string chartPath = OpenTaiko.SongMount.rChosenScore.ファイル情報.ファイルの絶対パス;
+			if (OpenTaiko.ConfigIni.bFetchSongsOnline && COnlineSongs.IsManagedChart(chartPath)) {
+				CSongSelectSongManager.stopSong();
+				this.songFetchTask = Task.Run(() => COnlineSongs.FetchSong(chartPath));
+				return;
 			}
+			this.FinishSongSelection();
 		}
 
 		// TJAPlayer3.Skin.bgm選曲画面.t停止する();
 		CSongSelectSongManager.stopSong();
+	}
+
+	private void PollSongFetch() {
+		if (this.songFetchTask == null || !this.songFetchTask.IsCompleted)
+			return;
+
+		Task<bool> task = this.songFetchTask;
+		this.songFetchTask = null;
+		try {
+			if (task.GetAwaiter().GetResult())
+				this.FinishSongSelection();
+			else
+				Trace.TraceError("[CStageSongSelect] Online song download failed.");
+		} catch (Exception e) {
+			Trace.TraceError($"[CStageSongSelect] Online song download failed: {e}");
+		}
+	}
+
+	private void FinishSongSelection() {
+		if (OpenTaiko.stageCutScene.LoadCutScenes(this))
+			this.FadeToCutSceneIntro();
+		else
+			this.FadeOutToNowLoading();
 	}
 
 	private void FadeToCutSceneIntro() {

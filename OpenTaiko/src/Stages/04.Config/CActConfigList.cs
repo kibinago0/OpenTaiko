@@ -111,6 +111,12 @@ internal class CActConfigList : CActivity {
 			CLangManager.LangInstance.GetString("SETTINGS_SYSTEM_HIDEDANTOWER_DESC"));
 		this.list項目リスト.Add(this.iDanTowerHide);
 
+		this.iSystemFetchSongsOnline = new CItemToggle(
+			"Fetch Songs Online",
+			OpenTaiko.ConfigIni.bFetchSongsOnline,
+			"Download songs from the YataiDON song manifest as needed.");
+		this.list項目リスト.Add(this.iSystemFetchSongsOnline);
+
 		this.iCommonPlaySpeed = new CItemInteger(CLangManager.LangInstance.GetString("MOD_SONGSPEED"), 5, 400, OpenTaiko.ConfigIni.nSongSpeed,
 			CLangManager.LangInstance.GetString("SETTINGS_MOD_SONGSPEED_DESC"));
 		this.list項目リスト.Add(this.iCommonPlaySpeed);
@@ -1543,6 +1549,7 @@ internal class CActConfigList : CActivity {
 
 	private CItemList iSystemLanguage;
 	private CItemToggle iDanTowerHide;
+	private CItemToggle iSystemFetchSongsOnline;
 
 	private CItemInteger iSystemBassBufferSizeMs;       // #24820 2013.1.15 yyagi
 	private CItemInteger iSystemWASAPIBufferSizeMs;     // #24820 2013.1.15 yyagi
@@ -1688,6 +1695,7 @@ internal class CActConfigList : CActivity {
 		OpenTaiko.ConfigIni.nBackgroundTransparency = this.iSystemBGAlpha.n現在の値;
 		OpenTaiko.ConfigIni.bBGMPlayVoiceSound = this.iSystemBGMSound.bON;
 		OpenTaiko.ConfigIni.bDanTowerHide = this.iDanTowerHide.bON;
+		OpenTaiko.ConfigIni.bFetchSongsOnline = this.iSystemFetchSongsOnline.bON;
 
 		OpenTaiko.ConfigIni.ApplySongVol = this.iSystemApplySongVol.bON;
 		OpenTaiko.ConfigIni.SoundEffectLevel = this.iSystemSoundEffectLevel.n現在の値;

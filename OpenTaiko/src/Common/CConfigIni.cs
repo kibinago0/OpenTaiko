@@ -214,6 +214,7 @@ internal class CConfigIni : INotifyPropertyChanged {
 	public STDGBVALUE<bool> bReverse;
 
 	public bool bDanTowerHide;
+	public bool bFetchSongsOnline;
 
 	public bool bTight;
 	public bool bIncludeSubfoldersOnRandomSelect;
@@ -769,6 +770,7 @@ internal class CConfigIni : INotifyPropertyChanged {
 		this.bBGMPlayVoiceSound = true;
 
 		this.bDanTowerHide = false;
+		this.bFetchSongsOnline = false;
 
 		this.bIncludeSubfoldersOnRandomSelect = true;
 		this.nMinDisplayedCombo = new STDGBVALUE<int>();
@@ -1332,6 +1334,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 
 		sw.WriteLine("; Hide Dan and Tower charts from the ensou song select screen (0:OFF, 1:ON)");
 		sw.WriteLine("DanTowerHide={0}", this.bDanTowerHide ? 1 : 0);
+		sw.WriteLine();
+		sw.WriteLine("; Fetch songs online from the YataiDON song manifest (0:OFF, 1:ON)");
+		sw.WriteLine("FetchSongsOnline={0}", this.bFetchSongsOnline ? 1 : 0);
 		sw.WriteLine();
 		sw.WriteLine("; 最小表示コンボ数");
 		sw.WriteLine("MinComboDrums={0}", this.nMinDisplayedCombo.Drums);
@@ -2209,6 +2214,9 @@ internal class CConfigIni : INotifyPropertyChanged {
 				break;
 			case "DanTowerHide":
 				this.bDanTowerHide = CConversion.bONorOFF(value[0]);
+				break;
+			case "FetchSongsOnline":
+				this.bFetchSongsOnline = CConversion.bONorOFF(value[0]);
 				break;
 			case "RandomFromSubBox":
 				this.bIncludeSubfoldersOnRandomSelect = CConversion.bONorOFF(value[0]);

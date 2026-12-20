@@ -287,9 +287,16 @@ internal class CEnumSongs                           // #27060 2011.2.7 yyagi 曲
 			Trace.Indent();
 
 			try {
-				if (!string.IsNullOrEmpty(OpenTaiko.ConfigIni.strSongsPath)) {
+				if (!string.IsNullOrEmpty(OpenTaiko.ConfigIni.strSongsPath)
+					|| OpenTaiko.ConfigIni.bFetchSongsOnline) {
 					CSongDict.tClearSongNodes();
-					string[] strArray = OpenTaiko.ConfigIni.strSongsPath.Split(new char[] { ';' });
+					string[] strArray = string.IsNullOrEmpty(OpenTaiko.ConfigIni.strSongsPath)
+						? []
+						: OpenTaiko.ConfigIni.strSongsPath.Split(new char[] { ';' });
+					if (OpenTaiko.ConfigIni.bFetchSongsOnline) {
+						COnlineSongs.Sync();
+						strArray = strArray.Append(COnlineSongs.MirrorDirectory).ToArray();
+					}
 					if (strArray.Length > 0) {
 						// 全パスについて…
 						foreach (string str in strArray) {
