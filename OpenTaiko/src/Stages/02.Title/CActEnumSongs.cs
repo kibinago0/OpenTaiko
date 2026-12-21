@@ -80,12 +80,26 @@ internal class CActEnumSongs : CActivity {
 			this.txMessage = null;
 		}
 
+		try {
+			CCachedFontRenderer ftOnlineSongs = new CCachedFontRenderer(CLangManager.LangInstance.FontName, 40, CCachedFontRenderer.FontStyle.Bold);
+			SKBitmap image = ftOnlineSongs.DrawText("Downloading song cache...", Color.White);
+			this.txOnlineSongsMessage = new CTexture(image);
+			this.txOnlineSongsMessage.vcScaleRatio = new Vector3D<float>(0.5f, 0.5f, 1f);
+			image.Dispose();
+			OpenTaiko.tDisposeSafely(ref ftOnlineSongs);
+		} catch (CTextureCreateFailedException e) {
+			Trace.TraceError("テクスチャの生成に失敗しました。(txOnlineSongsMessage)");
+			Trace.TraceError(e.ToString());
+			this.txOnlineSongsMessage = null;
+		}
+
 		base.CreateManagedResource();
 	}
 	public override void ReleaseManagedResource() {
 		//CDTXMania.t安全にDisposeする( ref this.txDialogNowEnumeratingSongs );
 		//CDTXMania.t安全にDisposeする( ref this.txNowEnumeratingSongs );
 		OpenTaiko.tDisposeSafely(ref this.txMessage);
+		OpenTaiko.tDisposeSafely(ref this.txOnlineSongsMessage);
 		base.ReleaseManagedResource();
 	}
 
@@ -101,6 +115,9 @@ internal class CActEnumSongs : CActivity {
 		if (bコマンドでの曲データ取得 && OpenTaiko.Tx.Config_Enum_Song != null) {
 			OpenTaiko.Tx.Config_Enum_Song.t2D描画(180, 177);
 			this.txMessage.t2D描画(190, 197);
+		}
+		if (COnlineSongs.IsSyncing && this.txOnlineSongsMessage != null) {
+			this.txOnlineSongsMessage.t2D描画(55, 10);
 		}
 
 		return 0;
@@ -120,4 +137,5 @@ internal class CActEnumSongs : CActivity {
 	//private CTexture txNowEnumeratingSongs = null;
 	//private CTexture txDialogNowEnumeratingSongs = null;
 	private CTexture txMessage;
+	private CTexture txOnlineSongsMessage;
 }

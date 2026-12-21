@@ -11,7 +11,17 @@ internal static class COnlineSongs {
 		Timeout = TimeSpan.FromSeconds(120)
 	};
 	private static readonly object StateLock = new();
+	private static readonly object StatusLock = new();
 	private static Mirror? CurrentMirror;
+	private static bool _isSyncing;
+
+	public static bool IsSyncing {
+		get {
+			lock (StatusLock) {
+				return _isSyncing;
+			}
+		}
+	}
 
 	public static string MirrorDirectory {
 		get {
@@ -29,11 +39,18 @@ internal static class COnlineSongs {
 			if (CurrentMirror != null)
 				return true;
 
+			lock (StatusLock) {
+				_isSyncing = true;
+			}
 			try {
 				return SyncCore();
 			} catch (Exception e) {
 				Trace.TraceError($"[COnlineSongs] Sync failed: {e}");
 				return false;
+			} finally {
+				lock (StatusLock) {
+					_isSyncing = false;
+				}
 			}
 		}
 	}
