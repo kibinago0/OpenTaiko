@@ -1959,13 +1959,9 @@ internal class OpenTaiko : Game {
 				Trace.TraceInformation("Ending song list...");
 				Trace.Indent();
 				try {
-#pragma warning disable SYSLIB0011
 					if (EnumSongs.IsSongListEnumCompletelyDone) {
-						BinaryFormatter songlistdb_ = new BinaryFormatter();
-						using Stream songlistdb = File.OpenWrite($"{OpenTaiko.strEXEのあるフォルダ}songlist.db");
-						songlistdb_.Serialize(songlistdb, Songs管理.listSongsDB);
+						CEnumSongs.SerializeSongList(Songs管理.listSongsDB);
 					}
-#pragma warning restore SYSLIB0011
 
 					Songs管理 = null;
 					Trace.TraceInformation("Song list terminated.");

@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
-using System.Runtime.Serialization.Formatters.Binary;
+using System.Text;
+using Newtonsoft.Json;
 
 namespace OpenTaiko;
 
@@ -421,14 +422,17 @@ internal class CEnumSongs                           // #27060 2011.2.7 yyagi 曲
 	}
 
 
-#pragma warning disable SYSLIB0011
 	/// <summary>
 	/// 曲リストのserialize
 	/// </summary>
 	private void SerializeSongList() {
-		BinaryFormatter songlistdb_ = new BinaryFormatter();
-		using Stream songlistdb = File.OpenWrite($"{OpenTaiko.strEXEのあるフォルダ}songlist.db");
-		songlistdb_.Serialize(songlistdb, Songs管理.listSongsDB);
+		SerializeSongList(Songs管理.listSongsDB);
+	}
+
+	internal static void SerializeSongList(Dictionary<string, CSongListNode> songs) {
+		string path = $"{OpenTaiko.strEXEのあるフォルダ}songlist.db";
+		string json = JsonConvert.SerializeObject(songs, Formatting.None, SongListSerializerSettings);
+		File.WriteAllText(path, json, Encoding.UTF8);
 	}
 
 	/// <summary>
@@ -439,14 +443,23 @@ internal class CEnumSongs                           // #27060 2011.2.7 yyagi 曲
 	public void Deserialize() {
 		try {
 			if (File.Exists($"{OpenTaiko.strEXEのあるフォルダ}songlist.db")) {
-				BinaryFormatter songlistdb_ = new BinaryFormatter();
-				using Stream songlistdb = File.OpenRead($"{OpenTaiko.strEXEのあるフォルダ}songlist.db");
-				this.Songs管理.listSongsDB = (Dictionary<string, CSongListNode>)songlistdb_.Deserialize(songlistdb);
+				string json = File.ReadAllText($"{OpenTaiko.strEXEのあるフォルダ}songlist.db", Encoding.UTF8);
+				this.Songs管理.listSongsDB = JsonConvert.DeserializeObject<Dictionary<string, CSongListNode>>(
+					json,
+					SongListSerializerSettings) ?? new();
 			}
 		} catch (Exception exception) {
+			Trace.TraceError(exception.ToString());
+			Trace.TraceError("Failed to deserialize song list cache; rebuilding it.");
 			this.Songs管理.listSongsDB = new();
-		} finally {
 		}
 	}
-#pragma warning restore SYSLIB0011
+
+	private static readonly JsonSerializerSettings SongListSerializerSettings =
+		new() {
+			PreserveReferencesHandling = PreserveReferencesHandling.Objects,
+			ObjectCreationHandling = ObjectCreationHandling.Auto,
+			MissingMemberHandling = MissingMemberHandling.Ignore,
+			NullValueHandling = NullValueHandling.Ignore
+		};
 }
