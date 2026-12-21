@@ -61,6 +61,19 @@ internal static class COnlineSongs {
 		}
 	}
 
+	public static string GetChartHash(string chartPath) {
+		lock (StateLock) {
+			if (CurrentMirror == null
+				|| !TryGetRelativePath(CurrentMirror.Directory, chartPath, out string relative))
+				return "";
+
+			relative = relative.Replace('\\', '/');
+			return CurrentMirror.Hashes.TryGetValue(relative, out string[]? hashes)
+				? string.Concat(hashes)
+				: "";
+		}
+	}
+
 	public static bool FetchSong(string chartPath) {
 		lock (StateLock) {
 			if (CurrentMirror == null)

@@ -33,6 +33,7 @@ internal class CSongs管理 {
 	public HashSet<CSongListNode> SongRootsTower = [];
 	public List<CSongListNode> list曲ルート_Tower = new List<CSongListNode>();          // 起動時にフォルダ検索して構築されるlist
 	public static List<FDK.CTexture> listCustomBGs = new List<FDK.CTexture>();
+	private readonly List<(string Path, CSongListNode Box)> songListBoxes = [];
 	public bool bIsCanceled { get; set; }
 	public bool bIsSuspending                           // 外部スレッドから、内部スレッドのsuspendを指示する時にtrueにする
 	{                                                   // 再開時は、これをfalseにしてから、次のautoReset.Set()を実行する
@@ -98,6 +99,14 @@ internal class CSongs管理 {
 			str基点フォルダ = str基点フォルダ + Path.DirectorySeparatorChar;
 
 		DirectoryInfo info = new DirectoryInfo(str基点フォルダ);
+
+		string rootSongList = Path.Combine(info.FullName, "song_list.txt");
+		if (File.Exists(rootSongList)) {
+			CSongListNode collection = CreateSongListBox(info, node親);
+			listノードリスト.Add(collection);
+			this.songListBoxes.Add((rootSongList, collection));
+			return;
+		}
 
 		if (OpenTaiko.ConfigIni.bOutputSongSearchLog)
 			Trace.TraceInformation("基点フォルダ: " + str基点フォルダ);
@@ -447,6 +456,9 @@ internal class CSongs管理 {
 				}
 
 				listノードリスト.Add(c曲リストノード);
+				string songListPath = Path.Combine(infoDir.FullName, "song_list.txt");
+				if (File.Exists(songListPath))
+					this.songListBoxes.Add((songListPath, c曲リストノード));
 				if (OpenTaiko.ConfigIni.bOutputSongSearchLog) {
 					Trace.TraceInformation("box.def検出 : {0}", infoDir.FullName + @$"{Path.DirectorySeparatorChar}box.def");
 					Trace.Indent();
@@ -498,11 +510,88 @@ internal class CSongs管理 {
 			#region [ c.通常フォルダの場合 ]
 			//-----------------------------
 			else {
-				this.t曲を検索してリストを作成する(infoDir.FullName + Path.DirectorySeparatorChar, b子BOXへ再帰する, listノードリスト, node親);
+				string songListPath = Path.Combine(infoDir.FullName, "song_list.txt");
+				if (File.Exists(songListPath)) {
+					CSongListNode collection = CreateSongListBox(infoDir, node親);
+					listノードリスト.Add(collection);
+					this.songListBoxes.Add((songListPath, collection));
+				} else {
+					this.t曲を検索してリストを作成する(infoDir.FullName + Path.DirectorySeparatorChar, b子BOXへ再帰する, listノードリスト, node親);
+				}
 			}
 			//-----------------------------
 			#endregion
 		}
+	}
+
+	private static CSongListNode CreateSongListBox(DirectoryInfo directory, CSongListNode? parent) {
+		var collection = new CSongListNode {
+			nodeType = CSongListNode.ENodeType.BOX,
+			rParentNode = parent,
+			childrenList = [],
+			difficultiesCount = 1,
+			songGenre = parent?.songGenre ?? "",
+			songGenrePanel = parent?.songGenrePanel ?? "",
+			strScenePresets = parent?.strScenePresets,
+			strSelectBGPath = parent?.strSelectBGPath
+		};
+		collection.ldTitle.SetString("default", directory.Name);
+		collection.strBreadcrumbs = parent == null
+			? directory.Name
+			: parent.strBreadcrumbs + " > " + directory.Name;
+		collection.score[0] = new CScore();
+		collection.score[0].ファイル情報.フォルダの絶対パス =
+			directory.FullName + Path.DirectorySeparatorChar;
+		collection.score[0].譜面情報.タイトル = directory.Name;
+		collection.score[0].譜面情報.ジャンル = collection.songGenre;
+
+		string boxDefPath = Path.Combine(directory.FullName, "box.def");
+		if (File.Exists(boxDefPath)) {
+			CBoxDef boxDef = new CBoxDef(boxDefPath);
+			collection.ldTitle = boxDef.Title;
+			collection.songGenre = boxDef.Genre;
+			collection.songGenrePanel = boxDef.Genre;
+			collection.strScenePresets = boxDef.ScenePreset;
+			collection.strSelectBGPath = Path.Combine(directory.FullName, boxDef.SelectBG ?? "");
+			if (!File.Exists(collection.strSelectBGPath))
+				collection.strSelectBGPath = null;
+			collection.ForeColor = boxDef.ForeColor;
+			collection.BackColor = boxDef.BackColor;
+			collection.BoxColor = boxDef.BoxColor;
+			collection.BgColor = boxDef.BgColor;
+			collection.BgType = boxDef.BgType;
+			collection.BoxType = boxDef.BoxType;
+			collection.BoxChara = boxDef.BoxChara;
+			collection.IsChangedForeColor = boxDef.IsChangedForeColor;
+			collection.IsChangedBackColor = boxDef.IsChangedBackColor;
+			collection.isChangedBoxColor = boxDef.IsChangedBoxColor;
+			collection.isChangedBgColor = boxDef.IsChangedBgColor;
+			collection.isChangedBgType = boxDef.IsChangedBgType;
+			collection.isChangedBoxType = boxDef.IsChangedBoxType;
+			collection.isChangedBoxChara = boxDef.IsChangedBoxChara;
+			collection.strBoxText = boxDef.strBoxText;
+			collection.score[0].譜面情報.タイトル = boxDef.Title.GetString("");
+			collection.score[0].譜面情報.ジャンル = boxDef.Genre;
+		}
+
+		if (parent != null) {
+			collection.ForeColor = parent.ForeColor;
+			collection.BackColor = parent.BackColor;
+			collection.BoxColor = parent.BoxColor;
+			collection.BgColor = parent.BgColor;
+			collection.BgType = parent.BgType;
+			collection.BoxType = parent.BoxType;
+			collection.BoxChara = parent.BoxChara;
+			collection.IsChangedForeColor = parent.IsChangedForeColor;
+			collection.IsChangedBackColor = parent.IsChangedBackColor;
+			collection.isChangedBoxColor = parent.isChangedBoxColor;
+			collection.isChangedBgColor = parent.isChangedBgColor;
+			collection.isChangedBgType = parent.isChangedBgType;
+			collection.isChangedBoxType = parent.isChangedBoxType;
+			collection.isChangedBoxChara = parent.isChangedBoxChara;
+		}
+
+		return collection;
 	}
 	//-----------------
 	#endregion
@@ -623,6 +712,109 @@ internal class CSongs管理 {
 		this.list曲ルート_Tower = [];
 	}
 
+	private void ApplySongLists() {
+		if (this.songListBoxes.Count == 0)
+			return;
+
+		var songs = new List<CSongListNode>();
+		CollectSongNodes(this.list曲ルート, songs);
+
+		foreach ((string path, CSongListNode box) in this.songListBoxes) {
+			var entries = ReadSongList(path);
+			var selected = new List<CSongListNode>(entries.Count);
+
+			foreach ((string hash, string title, string subtitle) in entries) {
+				CSongListNode? song = FindSong(songs, hash, title, subtitle);
+				if (song == null) {
+					Trace.TraceWarning("song_list.txt に一致する曲が見つかりません。({0}, {1})", title, subtitle);
+					continue;
+				}
+
+				CSongListNode copy = song.Clone();
+				copy.rParentNode = box;
+				copy.strBreadcrumbs = box.strBreadcrumbs + " > " + copy.ldTitle.GetString("");
+				copy.strScenePresets = box.strScenePresets;
+				copy.ForeColor = box.ForeColor;
+				copy.BackColor = box.BackColor;
+				copy.BoxColor = box.BoxColor;
+				copy.BgColor = box.BgColor;
+				copy.BgType = box.BgType;
+				copy.BoxType = box.BoxType;
+				copy.isChangedBgColor = box.isChangedBgColor;
+				copy.isChangedBgType = box.isChangedBgType;
+				copy.isChangedBoxColor = box.isChangedBoxColor;
+				copy.isChangedBoxType = box.isChangedBoxType;
+				selected.Add(copy);
+			}
+
+			box.childrenList = selected;
+		}
+
+		this.songListBoxes.Clear();
+	}
+
+	private static void CollectSongNodes(List<CSongListNode> nodes, List<CSongListNode> songs) {
+		foreach (CSongListNode node in nodes) {
+			if (node.nodeType == CSongListNode.ENodeType.SCORE)
+				songs.Add(node);
+			else if (node.nodeType == CSongListNode.ENodeType.BOX)
+				CollectSongNodes(node.childrenList, songs);
+		}
+	}
+
+	private static List<(string Hash, string Title, string Subtitle)> ReadSongList(string path) {
+		var entries = new List<(string Hash, string Title, string Subtitle)>();
+		bool firstLine = true;
+
+		foreach (string line in File.ReadLines(path)) {
+			string value = firstLine ? line.TrimStart('\uFEFF') : line;
+			firstLine = false;
+			string[] fields = value.Split('|');
+			if (fields.Length < 3)
+				continue;
+			entries.Add((fields[0], fields[1], fields[2]));
+		}
+
+		return entries;
+	}
+
+	private static CSongListNode? FindSong(List<CSongListNode> songs, string hash, string title, string subtitle) {
+		var hashMatches = songs.Where(song => {
+			string chartPath = GetChartPath(song);
+			return !string.IsNullOrEmpty(hash)
+				&& !string.IsNullOrEmpty(chartPath)
+				&& string.Equals(COnlineSongs.GetChartHash(chartPath), hash, StringComparison.OrdinalIgnoreCase);
+		}).ToList();
+
+		if (hashMatches.Count == 1)
+			return hashMatches[0];
+
+		if (string.IsNullOrEmpty(title))
+			return null;
+
+		var exact = songs.Where(song =>
+			string.Equals(song.ldTitle.GetString(""), title, StringComparison.Ordinal)
+			&& (string.IsNullOrEmpty(subtitle)
+				|| string.Equals(song.ldSubtitle.GetString(""), subtitle, StringComparison.Ordinal)
+				|| string.Equals(song.strMaker, subtitle, StringComparison.Ordinal))).ToList();
+
+		if (exact.Count == 1)
+			return exact[0];
+
+		var titleMatches = songs.Where(song =>
+			string.Equals(song.ldTitle.GetString(""), title, StringComparison.Ordinal)).ToList();
+		return titleMatches.Count == 1 ? titleMatches[0] : null;
+	}
+
+	private static string GetChartPath(CSongListNode song) {
+		for (int i = 0; i < song.score.Length; i++) {
+			if (song.score[i]?.ファイル情報.ファイルの絶対パス is string path
+				&& !string.IsNullOrEmpty(path))
+				return path;
+		}
+		return "";
+	}
+
 	public void tSongListPostprocessing() {
 		listStrBoxDefSkinSubfolderFullName = new List<string>();
 		if (OpenTaiko.Skin.strBoxDefSkinSubfolders != null) {
@@ -631,6 +823,7 @@ internal class CSongs管理 {
 			}
 		}
 
+		this.ApplySongLists();
 		this.ResetSongRoots();
 		this.tSongListPostprocessing(this.list曲ルート);
 
