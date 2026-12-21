@@ -124,6 +124,7 @@ internal class CActSelect曲リスト : CActivity {
 	public bool tOpenBOX(CSongListNode? node = null) {
 		bool isFromCurrent = (node == null);
 		node ??= OpenTaiko.SongMount.rCurrentlySelectedSong;
+		OpenTaiko.Songs管理.LoadSongListForBox(node);
 		//Trace.TraceInformation( "box enter" );
 		//Trace.TraceInformation( "Skin現在Current : " + CDTXMania.Skin.GetCurrentSkinSubfolderFullName(false) );
 		//Trace.TraceInformation( "Skin現在System  : " + CSkin.strSystemSkinSubfolderFullName );

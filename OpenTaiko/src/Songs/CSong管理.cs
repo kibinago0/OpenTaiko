@@ -34,6 +34,7 @@ internal class CSongs管理 {
 	public List<CSongListNode> list曲ルート_Tower = new List<CSongListNode>();          // 起動時にフォルダ検索して構築されるlist
 	public static List<FDK.CTexture> listCustomBGs = new List<FDK.CTexture>();
 	private readonly List<(string Path, CSongListNode Box)> songListBoxes = [];
+	private Dictionary<string, CSongListNode>? songHashLookup;
 	public bool bIsCanceled { get; set; }
 	public bool bIsSuspending                           // 外部スレッドから、内部スレッドのsuspendを指示する時にtrueにする
 	{                                                   // 再開時は、これをfalseにしてから、次のautoReset.Set()を実行する
@@ -92,6 +93,7 @@ internal class CSongs管理 {
 
 	}
 	public void t曲を検索してリストを作成する(string str基点フォルダ, bool b子BOXへ再帰する) {
+		this.songHashLookup = null;
 		this.t曲を検索してリストを作成する(str基点フォルダ, b子BOXへ再帰する, this.list曲ルート, null);
 	}
 	private void t曲を検索してリストを作成する(string str基点フォルダ, bool b子BOXへ再帰する, List<CSongListNode> listノードリスト, CSongListNode node親) {
@@ -99,14 +101,6 @@ internal class CSongs管理 {
 			str基点フォルダ = str基点フォルダ + Path.DirectorySeparatorChar;
 
 		DirectoryInfo info = new DirectoryInfo(str基点フォルダ);
-
-		string rootSongList = Path.Combine(info.FullName, "song_list.txt");
-		if (File.Exists(rootSongList)) {
-			CSongListNode collection = CreateSongListBox(info, node親);
-			listノードリスト.Add(collection);
-			this.songListBoxes.Add((rootSongList, collection));
-			return;
-		}
 
 		if (OpenTaiko.ConfigIni.bOutputSongSearchLog)
 			Trace.TraceInformation("基点フォルダ: " + str基点フォルダ);
@@ -500,7 +494,7 @@ internal class CSongs管理 {
 						Trace.Unindent();
 					}
 				}
-				if (b子BOXへ再帰する) {
+				if (b子BOXへ再帰する && !File.Exists(songListPath)) {
 					this.t曲を検索してリストを作成する(infoDir.FullName + Path.DirectorySeparatorChar, b子BOXへ再帰する, c曲リストノード.childrenList, c曲リストノード);
 				}
 			}
@@ -510,89 +504,13 @@ internal class CSongs管理 {
 			#region [ c.通常フォルダの場合 ]
 			//-----------------------------
 			else {
-				string songListPath = Path.Combine(infoDir.FullName, "song_list.txt");
-				if (File.Exists(songListPath)) {
-					CSongListNode collection = CreateSongListBox(infoDir, node親);
-					listノードリスト.Add(collection);
-					this.songListBoxes.Add((songListPath, collection));
-				} else {
-					this.t曲を検索してリストを作成する(infoDir.FullName + Path.DirectorySeparatorChar, b子BOXへ再帰する, listノードリスト, node親);
-				}
+				this.t曲を検索してリストを作成する(infoDir.FullName + Path.DirectorySeparatorChar, b子BOXへ再帰する, listノードリスト, node親);
 			}
 			//-----------------------------
 			#endregion
 		}
 	}
 
-	private static CSongListNode CreateSongListBox(DirectoryInfo directory, CSongListNode? parent) {
-		var collection = new CSongListNode {
-			nodeType = CSongListNode.ENodeType.BOX,
-			rParentNode = parent,
-			childrenList = [],
-			difficultiesCount = 1,
-			songGenre = parent?.songGenre ?? "",
-			songGenrePanel = parent?.songGenrePanel ?? "",
-			strScenePresets = parent?.strScenePresets,
-			strSelectBGPath = parent?.strSelectBGPath
-		};
-		collection.ldTitle.SetString("default", directory.Name);
-		collection.strBreadcrumbs = parent == null
-			? directory.Name
-			: parent.strBreadcrumbs + " > " + directory.Name;
-		collection.score[0] = new CScore();
-		collection.score[0].ファイル情報.フォルダの絶対パス =
-			directory.FullName + Path.DirectorySeparatorChar;
-		collection.score[0].譜面情報.タイトル = directory.Name;
-		collection.score[0].譜面情報.ジャンル = collection.songGenre;
-
-		string boxDefPath = Path.Combine(directory.FullName, "box.def");
-		if (File.Exists(boxDefPath)) {
-			CBoxDef boxDef = new CBoxDef(boxDefPath);
-			collection.ldTitle = boxDef.Title;
-			collection.songGenre = boxDef.Genre;
-			collection.songGenrePanel = boxDef.Genre;
-			collection.strScenePresets = boxDef.ScenePreset;
-			collection.strSelectBGPath = Path.Combine(directory.FullName, boxDef.SelectBG ?? "");
-			if (!File.Exists(collection.strSelectBGPath))
-				collection.strSelectBGPath = null;
-			collection.ForeColor = boxDef.ForeColor;
-			collection.BackColor = boxDef.BackColor;
-			collection.BoxColor = boxDef.BoxColor;
-			collection.BgColor = boxDef.BgColor;
-			collection.BgType = boxDef.BgType;
-			collection.BoxType = boxDef.BoxType;
-			collection.BoxChara = boxDef.BoxChara;
-			collection.IsChangedForeColor = boxDef.IsChangedForeColor;
-			collection.IsChangedBackColor = boxDef.IsChangedBackColor;
-			collection.isChangedBoxColor = boxDef.IsChangedBoxColor;
-			collection.isChangedBgColor = boxDef.IsChangedBgColor;
-			collection.isChangedBgType = boxDef.IsChangedBgType;
-			collection.isChangedBoxType = boxDef.IsChangedBoxType;
-			collection.isChangedBoxChara = boxDef.IsChangedBoxChara;
-			collection.strBoxText = boxDef.strBoxText;
-			collection.score[0].譜面情報.タイトル = boxDef.Title.GetString("");
-			collection.score[0].譜面情報.ジャンル = boxDef.Genre;
-		}
-
-		if (parent != null) {
-			collection.ForeColor = parent.ForeColor;
-			collection.BackColor = parent.BackColor;
-			collection.BoxColor = parent.BoxColor;
-			collection.BgColor = parent.BgColor;
-			collection.BgType = parent.BgType;
-			collection.BoxType = parent.BoxType;
-			collection.BoxChara = parent.BoxChara;
-			collection.IsChangedForeColor = parent.IsChangedForeColor;
-			collection.IsChangedBackColor = parent.IsChangedBackColor;
-			collection.isChangedBoxColor = parent.isChangedBoxColor;
-			collection.isChangedBgColor = parent.isChangedBgColor;
-			collection.isChangedBgType = parent.isChangedBgType;
-			collection.isChangedBoxType = parent.isChangedBoxType;
-			collection.isChangedBoxChara = parent.isChangedBoxChara;
-		}
-
-		return collection;
-	}
 	//-----------------
 	#endregion
 
@@ -712,45 +630,49 @@ internal class CSongs管理 {
 		this.list曲ルート_Tower = [];
 	}
 
-	private void ApplySongLists() {
-		if (this.songListBoxes.Count == 0)
+	public void LoadSongListForBox(CSongListNode box) {
+		int index = this.songListBoxes.FindIndex(entry => entry.Box == box);
+		if (index < 0)
 			return;
 
+		(string path, _) = this.songListBoxes[index];
 		var songs = new List<CSongListNode>();
 		CollectSongNodes(this.list曲ルート, songs);
+		this.songHashLookup ??= BuildSongHashLookup(songs);
+		var entries = ReadSongList(path);
+		var selected = new List<CSongListNode>(entries.Count);
 
-		foreach ((string path, CSongListNode box) in this.songListBoxes) {
-			var entries = ReadSongList(path);
-			var selected = new List<CSongListNode>(entries.Count);
-
-			foreach ((string hash, string title, string subtitle) in entries) {
-				CSongListNode? song = FindSong(songs, hash, title, subtitle);
-				if (song == null) {
-					Trace.TraceWarning("song_list.txt に一致する曲が見つかりません。({0}, {1})", title, subtitle);
-					continue;
-				}
-
-				CSongListNode copy = song.Clone();
-				copy.rParentNode = box;
-				copy.strBreadcrumbs = box.strBreadcrumbs + " > " + copy.ldTitle.GetString("");
-				copy.strScenePresets = box.strScenePresets;
-				copy.ForeColor = box.ForeColor;
-				copy.BackColor = box.BackColor;
-				copy.BoxColor = box.BoxColor;
-				copy.BgColor = box.BgColor;
-				copy.BgType = box.BgType;
-				copy.BoxType = box.BoxType;
-				copy.isChangedBgColor = box.isChangedBgColor;
-				copy.isChangedBgType = box.isChangedBgType;
-				copy.isChangedBoxColor = box.isChangedBoxColor;
-				copy.isChangedBoxType = box.isChangedBoxType;
-				selected.Add(copy);
+		foreach ((string hash, string title, string subtitle) in entries) {
+			CSongListNode? song = FindSong(songs, this.songHashLookup, hash, title, subtitle);
+			if (song == null) {
+				Trace.TraceWarning("song_list.txt に一致する曲が見つかりません。({0}, {1})", title, subtitle);
+				continue;
 			}
 
-			box.childrenList = selected;
+			CSongListNode copy = song.Clone();
+			copy.rParentNode = box;
+			copy.strBreadcrumbs = box.strBreadcrumbs + " > " + copy.ldTitle.GetString("");
+			copy.strScenePresets = box.strScenePresets;
+			copy.ForeColor = box.ForeColor;
+			copy.BackColor = box.BackColor;
+			copy.BoxColor = box.BoxColor;
+			copy.BgColor = box.BgColor;
+			copy.BgType = box.BgType;
+			copy.BoxType = box.BoxType;
+			copy.isChangedBgColor = box.isChangedBgColor;
+			copy.isChangedBgType = box.isChangedBgType;
+			copy.isChangedBoxColor = box.isChangedBoxColor;
+			copy.isChangedBoxType = box.isChangedBoxType;
+			selected.Add(copy);
 		}
 
-		this.songListBoxes.Clear();
+		box.childrenList = selected;
+		CSongDict.tReinsertBackButtons(
+			box,
+			box.childrenList,
+			$"/{box.ldTitle.GetString("")}/",
+			listStrBoxDefSkinSubfolderFullName);
+		this.songListBoxes.RemoveAt(index);
 	}
 
 	private static void CollectSongNodes(List<CSongListNode> nodes, List<CSongListNode> songs) {
@@ -778,16 +700,37 @@ internal class CSongs管理 {
 		return entries;
 	}
 
-	private static CSongListNode? FindSong(List<CSongListNode> songs, string hash, string title, string subtitle) {
-		var hashMatches = songs.Where(song => {
-			string chartPath = GetChartPath(song);
-			return !string.IsNullOrEmpty(hash)
-				&& !string.IsNullOrEmpty(chartPath)
-				&& string.Equals(COnlineSongs.GetChartHash(chartPath), hash, StringComparison.OrdinalIgnoreCase);
-		}).ToList();
+	private static Dictionary<string, CSongListNode> BuildSongHashLookup(List<CSongListNode> songs) {
+		var lookup = new Dictionary<string, CSongListNode>(StringComparer.OrdinalIgnoreCase);
+		var ambiguous = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-		if (hashMatches.Count == 1)
-			return hashMatches[0];
+		foreach (CSongListNode song in songs) {
+			string chartPath = GetChartPath(song);
+			if (string.IsNullOrEmpty(chartPath))
+				continue;
+
+			string hash = COnlineSongs.GetChartHash(chartPath);
+			if (string.IsNullOrEmpty(hash))
+				continue;
+
+			if (!lookup.TryAdd(hash, song))
+				ambiguous.Add(hash);
+		}
+
+		foreach (string hash in ambiguous)
+			lookup.Remove(hash);
+
+		return lookup;
+	}
+
+	private static CSongListNode? FindSong(
+		List<CSongListNode> songs,
+		Dictionary<string, CSongListNode> songsByHash,
+		string hash,
+		string title,
+		string subtitle) {
+		if (!string.IsNullOrEmpty(hash) && songsByHash.TryGetValue(hash, out CSongListNode? hashMatch))
+			return hashMatch;
 
 		if (string.IsNullOrEmpty(title))
 			return null;
@@ -823,7 +766,6 @@ internal class CSongs管理 {
 			}
 		}
 
-		this.ApplySongLists();
 		this.ResetSongRoots();
 		this.tSongListPostprocessing(this.list曲ルート);
 
